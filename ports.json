@@ -1,0 +1,16 @@
+{
+  "_README": "Typed connection ports for organ-donor-outreach — the Lego stud (see CONNECTORS.md). `name` is the literal wiring address: the key decide() reads under `state` (inputs) / writes under `output` (outputs). `type` is a name from the shared vocabulary (types.json); the type defines the socket, so any organ that produces/consumes the same type snaps in without an adapter.",
+  "organ": "organ-donor-outreach",
+  "inputs": [
+    {"name": "machines", "type": "FleetSnapshot", "required": true},
+    {"name": "now", "type": "Timestamp", "required": false}
+  ],
+  "outputs": [
+    {"name": "actions", "type": "OutreachActions"},
+    {"name": "replies", "type": "ReplyIntents"}
+  ],
+  "_notes": {
+    "now": "required:false — decide() also accepts `now` via context['now'] and fail-safes to overall='idle' when no reference time is supplied, so it is not a hard wiring dependency.",
+    "excluded_outputs": "decide()'s output also carries `overall` (a scalar disposition string) and `summary` (rollup counts). These are observability rollups, not connection studs, so they are intentionally NOT declared as typed ports per CONNECTORS.md's anti-sprawl curation guidance. The actionable wires out of this organ are `actions` (what to send) and `replies` (parsed inbound)."
+  }
+}

@@ -5,8 +5,11 @@ fail-safe on empty state, returns {output, rationale, self_metric}.
 """
 import copy
 import json
+import subprocess
+import sys
 import unittest
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from organ import (
     compose_wake_message,
@@ -348,6 +351,36 @@ class TestTimeParsing(unittest.TestCase):
         state = {"now": NOW, "machines": [_machine(last_seen_at="not-a-date")]}
         result = decide(state, {})
         self.assertEqual(result["output"]["summary"]["unknown"], 1)
+
+
+class TestPortsManifest(unittest.TestCase):
+    """Connection-standard (CONNECTORS.md) port check, run as a unit test so
+    it gates locally as well as in the conformance Action. The standalone
+    ``check_ports.py`` is the canonical implementation; this just invokes it."""
+
+    def test_check_ports_passes(self):
+        root = Path(__file__).resolve().parent
+        proc = subprocess.run(
+            [sys.executable, str(root / "check_ports.py")],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            msg=(
+                "check_ports.py failed:\n"
+                f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+            ),
+        )
+
+    def test_declared_types_exist_in_vocabulary(self):
+        root = Path(__file__).resolve().parent
+        ports = json.loads((root / "ports.json").read_text())
+        vocab = json.loads((root / "types.json").read_text())
+        known = set(vocab["types"].keys())
+        for p in ports["inputs"] + ports["outputs"]:
+            self.assertIn(p["type"], known, f"type {p['type']} missing from vocab")
 
 
 if __name__ == "__main__":
