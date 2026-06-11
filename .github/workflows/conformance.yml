@@ -80,6 +80,10 @@ jobs:
         run: |
           python -m unittest test_organ -v
 
+      - name: Port check (connection standard)
+        run: |
+          python ports_check.py
+
       - name: Check action shape
         run: |
           python -c "

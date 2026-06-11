@@ -1,0 +1,9 @@
+{
+  "inputs": [
+    {"name": "machines", "type": "FleetSnapshot", "required": true}
+  ],
+  "outputs": [
+    {"name": "actions", "type": "DonorOutreachActions"},
+    {"name": "replies", "type": "DonorReplyAcks"}
+  ]
+}
