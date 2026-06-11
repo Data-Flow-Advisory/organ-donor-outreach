@@ -76,6 +76,10 @@ jobs:
                   print(f'✓ {sample_file}: {result[\"output\"][\"overall\"]} (confidence: {result[\"self_metric\"][\"confidence\"]})')
           "
 
+      - name: Check connection-standard ports
+        run: |
+          python check_ports.py
+
       - name: Run unit tests
         run: |
           python -m unittest test_organ -v

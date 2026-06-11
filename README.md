@@ -162,6 +162,36 @@ Run the worked examples:
 python samples/usage_example.py
 ```
 
+## Connection-standard ports
+
+`ports.json` declares this organ's public connection surface per the
+Data-Flow-Advisory orchestrator connection standard — the TOP-LEVEL `state`
+keys `decide` reads (inputs) and the TOP-LEVEL keys it writes under `output`
+(outputs), each mapped to a type from `types.json`:
+
+| Direction | Name | Type | Required |
+|-----------|------|------|----------|
+| input | `now` | `string` | no — falls back to `context["now"]`, then to the time-less `idle` path |
+| input | `machines` | `array` | no — absent / non-list ⇒ empty fleet ⇒ `idle` |
+| output | `actions` | `array` | prioritised wake actions |
+| output | `replies` | `array` | parsed inbound donor replies |
+| output | `overall` | `string` | `idle` / `nudge` / `escalate` |
+| output | `summary` | `object` | per-disposition counts |
+
+Per-machine nested keys (`last_seen_at`, `operator_telegram_chat_id`, …) and
+`context` config keys (`stale_minutes`, `operator_chat_ids`, …) are tunables,
+not ports.
+
+`types.json` is **vendored** (JSON-primitive type names) because the canonical
+vocabulary at `orchestrator@feat/drift-gate/types.json` is currently
+unreachable (HTTP 404). The type names must be reconciled once it is readable —
+see the PR that introduced these files.
+
+`check_ports.py` (wired into CI) asserts: `ports.json` parses with the right
+shape, every declared type exists in the `types.json` vocabulary, `decide`
+reads every declared input via `state.get(...)`, and the union of `output`
+keys produced across a representative run set equals the declared output set.
+
 ## Integration with the orchestrator
 
 1. discovery-engine collects the fleet snapshot (the same `WorkerMachine`
@@ -183,13 +213,14 @@ decision), fail-safe (empty / time-less state → `idle`, no crash).
 python -m pytest test_organ.py -v
 ```
 
-38 tests cover the signature/shape contract, empty + time-less fail-safe,
+Tests cover the signature/shape contract, empty + time-less fail-safe,
 staleness thresholds, exclusions (paused / operator / unbound / unknown),
 prioritisation ordering, the full reply grammar, message composition,
-determinism + no-input-mutation, and ISO time parsing.
+determinism + no-input-mutation, ISO time parsing, and the
+connection-standard ports (`TestConnectionPorts`).
 
 CI (`.github/workflows/conformance.yml`) runs the pure-organ conformance
-checks across Python 3.8–3.12.
+checks plus `check_ports.py` across Python 3.8–3.12.
 
 ## Standing rule
 

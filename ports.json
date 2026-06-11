@@ -1,0 +1,12 @@
+{
+  "inputs": [
+    {"name": "now", "type": "string", "required": false},
+    {"name": "machines", "type": "array", "required": false}
+  ],
+  "outputs": [
+    {"name": "actions", "type": "array"},
+    {"name": "replies", "type": "array"},
+    {"name": "overall", "type": "string"},
+    {"name": "summary", "type": "object"}
+  ]
+}

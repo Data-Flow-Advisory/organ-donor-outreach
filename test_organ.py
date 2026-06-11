@@ -350,5 +350,46 @@ class TestTimeParsing(unittest.TestCase):
         self.assertEqual(result["output"]["summary"]["unknown"], 1)
 
 
+class TestConnectionPorts(unittest.TestCase):
+    """Bind the connection-standard ports check into the unit suite so it
+    runs under ``python -m unittest`` as well as the standalone CI step."""
+
+    def test_ports_declared_inputs_are_read(self):
+        import re
+        with open("ports.json") as fh:
+            ports = json.load(fh)
+        with open("organ.py") as fh:
+            source = fh.read()
+        for spec in ports["inputs"]:
+            pat = re.compile(
+                r"""\bstate\.get\(\s*['"]""" + re.escape(spec["name"]) + r"""['"]"""
+            )
+            self.assertRegex(source, pat, f"input {spec['name']!r} not read from state")
+
+    def test_ports_declared_outputs_match_emitted(self):
+        with open("ports.json") as fh:
+            ports = json.load(fh)
+        declared = {spec["name"] for spec in ports["outputs"]}
+        state = {
+            "now": NOW,
+            "machines": [_machine(last_seen_at=_iso(NOW_DT - timedelta(hours=5)))],
+        }
+        self.assertEqual(set(decide(state, {})["output"].keys()), declared)
+        # Empty-state fail-safe path emits the same keys.
+        self.assertEqual(set(decide({}, {})["output"].keys()), declared)
+
+    def test_ports_types_in_vocabulary(self):
+        with open("ports.json") as fh:
+            ports = json.load(fh)
+        with open("types.json") as fh:
+            vocab = set(json.load(fh)["types"].keys())
+        for spec in ports["inputs"] + ports["outputs"]:
+            self.assertIn(spec["type"], vocab)
+
+    def test_check_ports_script_passes(self):
+        import check_ports
+        self.assertEqual(check_ports.main(), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
