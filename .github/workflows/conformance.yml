@@ -58,22 +58,32 @@ jobs:
           import json
           from pathlib import Path
 
+          # Pin each named sample to its EXACT verdict, not just the output
+          # shape — a shape-only check (overall in {idle,nudge,escalate})
+          # stays green even when a sample flips disposition.
+          expected = {
+              'idle_fleet.json': 'idle',
+              'nudge_fleet.json': 'nudge',
+              'escalate_fleet.json': 'escalate',
+          }
           samples_dir = Path('samples')
-          for sample_file in ['idle_fleet.json', 'nudge_fleet.json', 'escalate_fleet.json']:
-              sample_path = samples_dir / sample_file
-              if sample_path.exists():
-                  with open(sample_path) as f:
-                      state = json.load(f)
+          on_disk = {p.name for p in samples_dir.glob('*.json')}
+          assert on_disk == set(expected), f'samples on disk {on_disk} != pinned {set(expected)}'
 
-                  result = decide(state, {})
+          for sample_file, want in expected.items():
+              with open(samples_dir / sample_file) as f:
+                  state = json.load(f)
 
-                  assert isinstance(result['output'], dict)
-                  assert isinstance(result['output']['actions'], list)
-                  assert isinstance(result['output']['replies'], list)
-                  assert result['output']['overall'] in ['idle', 'nudge', 'escalate']
-                  assert 0.0 <= result['self_metric']['confidence'] <= 1.0
+              result = decide(state, {})
 
-                  print(f'✓ {sample_file}: {result[\"output\"][\"overall\"]} (confidence: {result[\"self_metric\"][\"confidence\"]})')
+              assert isinstance(result['output'], dict)
+              assert isinstance(result['output']['actions'], list)
+              assert isinstance(result['output']['replies'], list)
+              assert 0.0 <= result['self_metric']['confidence'] <= 1.0
+              got = result['output']['overall']
+              assert got == want, f'{sample_file}: expected {want}, got {got}'
+
+              print(f'✓ {sample_file}: {got} (confidence: {result[\"self_metric\"][\"confidence\"]})')
           "
 
       - name: Run unit tests
