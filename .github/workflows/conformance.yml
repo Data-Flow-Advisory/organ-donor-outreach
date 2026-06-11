@@ -1,0 +1,180 @@
+name: Conformance
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.8", "3.9", "3.10", "3.11", "3.12"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v4
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Check pure organ contract
+        run: |
+          python -c "
+          from organ import decide
+          import inspect
+
+          sig = inspect.signature(decide)
+          params = list(sig.parameters.keys())
+          assert params == ['state', 'context'], f'Expected (state, context), got {params}'
+          print('✓ decide(state, context) signature correct')
+          "
+
+      - name: Test empty state (fail-safe)
+        run: |
+          python -c "
+          from organ import decide
+          result = decide({}, {})
+
+          assert 'output' in result
+          assert 'rationale' in result
+          assert 'self_metric' in result
+          assert 'confidence' in result['self_metric']
+
+          conf = result['self_metric']['confidence']
+          assert 0.0 <= conf <= 1.0, f'Confidence {conf} out of range'
+          assert result['output']['overall'] == 'idle'
+          assert result['output']['actions'] == []
+          print(f'✓ Empty state handled (overall=idle, confidence: {conf})')
+          "
+
+      - name: Test with sample fleets
+        run: |
+          python -c "
+          from organ import decide
+          import json
+          from pathlib import Path
+
+          samples_dir = Path('samples')
+          for sample_file in ['idle_fleet.json', 'nudge_fleet.json', 'escalate_fleet.json']:
+              sample_path = samples_dir / sample_file
+              if sample_path.exists():
+                  with open(sample_path) as f:
+                      state = json.load(f)
+
+                  result = decide(state, {})
+
+                  assert isinstance(result['output'], dict)
+                  assert isinstance(result['output']['actions'], list)
+                  assert isinstance(result['output']['replies'], list)
+                  assert result['output']['overall'] in ['idle', 'nudge', 'escalate']
+                  assert 0.0 <= result['self_metric']['confidence'] <= 1.0
+
+                  print(f'✓ {sample_file}: {result[\"output\"][\"overall\"]} (confidence: {result[\"self_metric\"][\"confidence\"]})')
+          "
+
+      - name: Run unit tests
+        run: |
+          python -m pytest test_organ.py -v --tb=short
+
+      - name: Check action shape
+        run: |
+          python -c "
+          from organ import decide
+
+          state = {
+              'now': '2026-06-11T12:00:00',
+              'machines': [
+                  {'id': 1, 'display_name': 'Box-A', 'last_seen_at': '2026-06-11T10:00:00', 'operator_telegram_chat_id': 5},
+                  {'id': 2, 'display_name': 'Box-B', 'last_seen_at': '2026-06-09T00:00:00', 'operator_telegram_chat_id': None},
+              ],
+          }
+          result = decide(state, {})
+
+          for action in result['output']['actions']:
+              required = {'machine_id', 'channel', 'severity', 'urgency', 'reason', 'stale_minutes', 'message'}
+              assert required.issubset(action.keys()), f'Action missing fields: {required - set(action.keys())}'
+              assert action['severity'] in {'critical', 'warning'}
+              assert action['urgency'] in {'immediate', 'soon'}
+              assert action['channel'] in {'telegram', 'manual'}
+
+          print(f'✓ All {len(result[\"output\"][\"actions\"])} actions have valid structure')
+          "
+
+      - name: Check determinism
+        run: |
+          python -c "
+          import json
+          from organ import decide
+
+          state = {
+              'now': '2026-06-11T12:00:00',
+              'machines': [
+                  {'id': 1, 'last_seen_at': '2026-06-11T10:00:00', 'operator_telegram_chat_id': 5},
+                  {'id': 2, 'last_seen_at': '2026-06-09T00:00:00', 'operator_telegram_chat_id': None},
+              ],
+          }
+          context = {'stale_minutes': 60}
+
+          r1 = decide(state, context)
+          r2 = decide(state, context)
+          assert json.dumps(r1, sort_keys=True) == json.dumps(r2, sort_keys=True)
+          print('✓ Organ is deterministic (same input → same output)')
+          "
+
+      - name: Check no external dependencies
+        run: |
+          python -c "
+          import ast
+
+          with open('organ.py') as f:
+              tree = ast.parse(f.read())
+
+          imports = []
+          for node in ast.walk(tree):
+              if isinstance(node, ast.Import):
+                  for alias in node.names:
+                      imports.append(alias.name.split('.')[0])
+              elif isinstance(node, ast.ImportFrom):
+                  if node.module:
+                      imports.append(node.module.split('.')[0])
+
+          stdlib_allowed = {'__future__', 're', 'datetime', 'typing'}
+          external = [imp for imp in imports if imp and imp not in stdlib_allowed]
+          assert not external, f'Non-stdlib imports found: {external}'
+          print(f'✓ Pure organ: stdlib-only (imports: {sorted(set(imports))})')
+          "
+
+      - name: Summary
+        run: |
+          python -c "
+          from organ import decide
+
+          state = {
+              'now': '2026-06-11T12:00:00',
+              'machines': [
+                  {'id': 1, 'display_name': 'Ruth-Mac', 'last_seen_at': '2026-06-11T10:25:00', 'operator_telegram_chat_id': 815200},
+                  {'id': 2, 'display_name': 'Chad-Mini', 'last_seen_at': '2026-06-09T00:00:00', 'operator_telegram_chat_id': None, 'reply_text': 'stop'},
+              ],
+          }
+          result = decide(state, {})
+
+          print()
+          print('=' * 50)
+          print('ORGAN CONFORMANCE VERIFIED')
+          print('=' * 50)
+          print('Return shape: ✓')
+          print('Pure function: ✓')
+          print('Deterministic: ✓')
+          print('Fail-safe on empty state: ✓')
+          print('Stdlib-only: ✓')
+          print()
+          print(f'Test run: {result[\"output\"][\"overall\"].upper()}')
+          print(f'Actions: {len(result[\"output\"][\"actions\"])}')
+          print(f'Replies: {len(result[\"output\"][\"replies\"])}')
+          print(f'Confidence: {result[\"self_metric\"][\"confidence\"]:.1%}')
+          print('=' * 50)
+          "

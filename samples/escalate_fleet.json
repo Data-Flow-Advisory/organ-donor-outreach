@@ -1,0 +1,32 @@
+{
+  "now": "2026-06-11T12:00:00",
+  "machines": [
+    {
+      "id": 20,
+      "display_name": "Ruth-Mac",
+      "mac_address": "A1:B2:C3:D4:E5:F6",
+      "last_seen_at": "2026-06-09T06:00:00",
+      "operator_telegram_chat_id": 815200,
+      "donor_outreach_paused_until": null,
+      "reply_text": "out till 2026-06-20"
+    },
+    {
+      "id": 21,
+      "display_name": "Chad-Mini",
+      "mac_address": "11:22:33:44:55:66",
+      "last_seen_at": "2026-06-11T10:30:00",
+      "operator_telegram_chat_id": null,
+      "donor_outreach_paused_until": null,
+      "reply_text": null
+    },
+    {
+      "id": 22,
+      "display_name": "Spare-Box",
+      "mac_address": "99:88:77:66:55:44",
+      "last_seen_at": null,
+      "operator_telegram_chat_id": 404400,
+      "donor_outreach_paused_until": null,
+      "reply_text": null
+    }
+  ]
+}

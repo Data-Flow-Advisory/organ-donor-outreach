@@ -1,0 +1,32 @@
+{
+  "now": "2026-06-11T12:00:00",
+  "machines": [
+    {
+      "id": 1,
+      "display_name": "Jules-MBP",
+      "mac_address": "F8:F2:47:11:22:33",
+      "last_seen_at": "2026-06-11T11:58:00",
+      "operator_telegram_chat_id": 700100,
+      "donor_outreach_paused_until": null,
+      "reply_text": null
+    },
+    {
+      "id": 2,
+      "display_name": "Ruth-Mac",
+      "mac_address": "A1:B2:C3:D4:E5:F6",
+      "last_seen_at": "2026-06-11T11:50:00",
+      "operator_telegram_chat_id": 815200,
+      "donor_outreach_paused_until": null,
+      "reply_text": null
+    },
+    {
+      "id": 3,
+      "display_name": "Tom-iMac",
+      "mac_address": "DE:AD:BE:EF:00:11",
+      "last_seen_at": "2026-06-10T09:00:00",
+      "operator_telegram_chat_id": 901300,
+      "donor_outreach_paused_until": "2026-06-15T00:00:00",
+      "reply_text": null
+    }
+  ]
+}
