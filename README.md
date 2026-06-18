@@ -35,6 +35,37 @@ def decide(state: Dict[str, Any], context: Dict[str, Any]) -> Dict[str, Any]:
     """Decide stale-donor outreach actions from a fleet snapshot."""
 ```
 
+## Ports (connection standard)
+
+Per the orchestrator's [`CONNECTORS.md`](https://github.com/Data-Flow-Advisory/orchestrator/blob/feat/drift-gate/CONNECTORS.md),
+this organ declares a typed [`ports.json`](ports.json) so the composer can wire
+it by type rather than by hand:
+
+| Direction | Port (`state`/`output` key) | Type | Required |
+|-----------|-----------------------------|------|----------|
+| input  | `machines` | `FleetSnapshot`        | yes |
+| output | `actions`  | `DonorOutreachActions` | —   |
+| output | `replies`  | `DonorReplyAcks`       | —   |
+
+**Not ports.** `now` (read from `state`/`context`) is the reference clock — a
+control scalar supplied by the substrate, not a wired data input — so it is
+not declared. The `overall` disposition string and the `summary` count bag are
+derived diagnostics, not connectable typed wires, so they are excluded too.
+
+**Proposed types.** None of the 19 seed types in the shared vocabulary
+(`types.json`) describe a fleet-of-machines liveness snapshot, a list of donor
+wake-actions, or a list of reply-acks. This PR therefore proposes three new
+types — `FleetSnapshot`, `DonorOutreachActions`, `DonorReplyAcks` — carrying
+`"proposed": true` in the vendored `types.json` so they are reviewed (not
+silently minted) before the upstream vocabulary adopts them. The vendored
+`types.json` is a snapshot of `orchestrator@feat/drift-gate`
+(blob `97479ad`) for offline conformance.
+
+The conformance Action runs [`ports_check.py`](ports_check.py), which asserts
+`ports.json` parses, every declared type exists in the vocabulary, and `decide`
+actually reads each declared input name (mutation witness) and writes each
+declared output name.
+
 ## Input — fleet snapshot
 
 ```json
