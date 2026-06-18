@@ -148,6 +148,10 @@ jobs:
           print(f'✓ Pure organ: stdlib-only (imports: {sorted(set(imports))})')
           "
 
+      - name: Check ports manifest (connection standard)
+        run: |
+          python check_ports.py
+
       - name: Summary
         run: |
           python -c "

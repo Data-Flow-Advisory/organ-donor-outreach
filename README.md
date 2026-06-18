@@ -162,6 +162,35 @@ Run the worked examples:
 python samples/usage_example.py
 ```
 
+## Ports (connection standard)
+
+Per [`CONNECTORS.md`](https://github.com/Data-Flow-Advisory/orchestrator/blob/feat/drift-gate/CONNECTORS.md),
+`ports.json` declares this organ's typed studs — the wiring addresses the
+composer connects by *type*:
+
+| Direction | `name` (state/output key) | `type` | Notes |
+|-----------|---------------------------|--------|-------|
+| input  | `machines` | `FleetSnapshot`     | required — the fleet machine-liveness snapshot |
+| input  | `now`      | `Timestamp`         | optional — reference clock; also accepted via `context['now']` |
+| output | `actions`  | `OutreachActions`   | prioritised wake actions to send |
+| output | `replies`  | `ReplyIntents`      | parsed inbound replies → intent + ack |
+
+`overall` and `summary` are observability rollups, **not** declared ports
+(connection studs only, per the standard's anti-sprawl guidance).
+
+The four types above are **proposed additions** to the shared vocabulary —
+nothing existing fit a fleet snapshot, a reference clock, donor-wake actions,
+or parsed reply intents. `types.json` here is **vendored** from the
+orchestrator (`feat/drift-gate`) so the conformance Action validates the
+manifest hermetically; the proposed types carry a `_proposed` marker and must
+be reviewed into the canonical orchestrator vocabulary before other organs
+wire against them.
+
+`check_ports.py` (run by the conformance Action and by `TestPortsManifest`)
+asserts: `ports.json` parses; every declared type exists in `types.json`;
+and `decide` actually reads each declared input name from `state` and writes
+each declared output name under `output`.
+
 ## Integration with the orchestrator
 
 1. discovery-engine collects the fleet snapshot (the same `WorkerMachine`
