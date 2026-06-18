@@ -1,0 +1,19 @@
+{
+  "organ": "organ-donor-outreach",
+  "source": "discovery-engine app/services/donor_outreach.py",
+  "capability": "stale-donor fleet outreach prioritisation (who-to-wake + channel split) + inbound reply-intent grammar",
+  "_checked": {
+    "corpus_checked": "2026-06-11",
+    "oss_checked": "2026-06-11"
+  },
+  "audit": {
+    "corpus": {
+      "verdict": "not_a_duplicate",
+      "rationale": "Sole source module is app/services/donor_outreach.py (the only service matching find_stale_donors / parse_donor_reply); the organ is a faithful pure extraction (38 tests green, decide(state,context) contract intact). Nearest corpus neighbours are distinct: organ-telegram-relay is the side-effecting transport (complementary, not the decision), organ-sasha-outreach is SDR cadence to sales prospects, organ-operator-nag is operator health reminders, organ-approvals-alerts/organ-notifications/organ-widget-actions target different surfaces. No organ overlaps the donor-machine staleness wake decision + donor reply-intent grammar."
+    },
+    "oss": {
+      "verdict": "keep_maintaining",
+      "rationale": "No permissive standalone OSS solution to adopt. Opt-out/STOP keyword handling exists only as a feature of commercial SMS platforms (Twilio, Omnisend, Blueshift, RingCentral), not as a library, and it covers only the trivial ~3-regex reply-intent slice. The organ's primary capability — deciding which donor compute machines are stale enough to wake, at what urgency, on which channel, excluding operator-owned/paused — is bespoke fleet-management logic with no OSS equivalent. The whole organ is tiny stdlib-only pure logic; nothing to adopt."
+    }
+  }
+}
