@@ -7,12 +7,16 @@ import copy
 import json
 import unittest
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from organ import (
     compose_wake_message,
     decide,
     parse_reply_intent,
 )
+
+
+SAMPLES_DIR = Path(__file__).parent / "samples"
 
 
 # A fixed reference time so every test is deterministic.
@@ -348,6 +352,135 @@ class TestTimeParsing(unittest.TestCase):
         state = {"now": NOW, "machines": [_machine(last_seen_at="not-a-date")]}
         result = decide(state, {})
         self.assertEqual(result["output"]["summary"]["unknown"], 1)
+
+
+# Pinned verdicts for the shipped sample fleets. The conformance Action
+# and the round-trip tests above only check the OUTPUT SHAPE
+# (overall in {idle,nudge,escalate}); that lets a verdict FLIP on a
+# sample slip through CI green. These expectations pin each sample to its
+# exact disposition so a behavioural regression in decide() — or a sample
+# edited into disagreement with its own name — fails the suite.
+SAMPLE_EXPECTATIONS = {
+    "idle_fleet.json": {
+        "overall": "idle",
+        "confidence": 1.0,
+        "summary": {
+            "total": 3,
+            "wake_now": 0,
+            "escalate": 0,
+            "paused": 1,
+            "fresh": 2,
+            "unknown": 0,
+            "replies": 0,
+        },
+        "action_machine_ids": [],
+        "reply_intents": [],
+    },
+    "nudge_fleet.json": {
+        "overall": "nudge",
+        "confidence": 1.0,
+        "summary": {
+            "total": 3,
+            "wake_now": 3,
+            "escalate": 0,
+            "paused": 0,
+            "fresh": 0,
+            "unknown": 0,
+            "unbound": 1,
+            "replies": 0,
+        },
+        # All three are warnings; sorted by longest-quiet within severity.
+        "action_machine_ids": [11, 12, 10],
+        "action_severities": ["warning", "warning", "warning"],
+        "reply_intents": [],
+    },
+    "escalate_fleet.json": {
+        "overall": "escalate",
+        "confidence": 0.833,
+        "summary": {
+            "total": 3,
+            "wake_now": 2,
+            "escalate": 1,
+            "paused": 0,
+            "fresh": 0,
+            "unknown": 1,
+            "unbound": 1,
+            "replies": 1,
+        },
+        # Critical (id=20) sorts before warning (id=21).
+        "action_machine_ids": [20, 21],
+        "action_severities": ["critical", "warning"],
+        "reply_intents": ["out_until"],
+    },
+}
+
+
+class TestSamplesConform(unittest.TestCase):
+    """Pin each shipped sample fleet to its exact verdict.
+
+    Without this, the conformance Action's shape-only assertion
+    (overall ∈ {idle,nudge,escalate}) would stay green even if a sample
+    flipped from idle→escalate or a regression changed the action set —
+    the exact CI-blindness gap that lets a green organ hide a verdict
+    divergence.
+    """
+
+    def _decide_sample(self, filename):
+        state = json.loads((SAMPLES_DIR / filename).read_text())
+        return decide(state, {})
+
+    def test_disk_matches_pins(self):
+        """Every *.json sample on disk must have a pinned expectation, and
+        vice-versa — so a newly-added sample can't sneak in unpinned and a
+        deleted one can't leave a stale pin."""
+        on_disk = {p.name for p in SAMPLES_DIR.glob("*.json")}
+        pinned = set(SAMPLE_EXPECTATIONS)
+        self.assertEqual(
+            on_disk,
+            pinned,
+            f"sample files on disk {on_disk} disagree with pinned set {pinned}",
+        )
+
+    def test_sample_verdicts(self):
+        for filename, exp in SAMPLE_EXPECTATIONS.items():
+            with self.subTest(sample=filename):
+                result = self._decide_sample(filename)
+                out = result["output"]
+
+                self.assertEqual(out["overall"], exp["overall"], filename)
+                self.assertEqual(
+                    result["self_metric"]["confidence"],
+                    exp["confidence"],
+                    filename,
+                )
+
+                # Summary counts (subset — only the pinned keys).
+                for key, want in exp["summary"].items():
+                    self.assertEqual(
+                        out["summary"][key],
+                        want,
+                        f"{filename}: summary[{key}]",
+                    )
+
+                # Action ordering + identity.
+                self.assertEqual(
+                    [a["machine_id"] for a in out["actions"]],
+                    exp["action_machine_ids"],
+                    f"{filename}: action machine ids/order",
+                )
+                if "action_severities" in exp:
+                    self.assertEqual(
+                        [a["severity"] for a in out["actions"]],
+                        exp["action_severities"],
+                        f"{filename}: action severities",
+                    )
+
+                # Reply intents.
+                self.assertEqual(
+                    [r["intent"] for r in out["replies"]],
+                    exp["reply_intents"],
+                    f"{filename}: reply intents",
+                )
 
 
 if __name__ == "__main__":
